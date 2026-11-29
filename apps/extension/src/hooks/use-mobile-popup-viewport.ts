@@ -5,13 +5,23 @@ import { isMobileShell } from "../utils/mobile-shell";
 export function trackMobilePopupViewport(win: Window, root: HTMLElement) {
   const viewport = win.visualViewport;
   let frame = 0;
+  let layoutHeight: number | undefined;
   const update = () => {
-    // Preserve pinch zoom instead of reflowing the wallet underneath it.
-    if (viewport && viewport.scale !== 1) return;
-    const height = viewport?.height ?? win.innerHeight;
-    const top = viewport?.offsetTop ?? 0;
+    const scale = viewport?.scale ?? 1;
+    if (!Number.isFinite(scale) || scale <= 0) return;
+    // Gecko can report 1.000000119 at normal zoom after rotating the dialog.
+    const zoomed = Math.abs(scale - 1) > 1e-6;
+    const currentLayoutHeight = win.innerHeight;
+    if (zoomed && layoutHeight === currentLayoutHeight) return;
+    // A pinch only magnifies the page. If the underlying window also resized,
+    // size the wallet in unzoomed CSS pixels and let the browser handle panning.
+    const height = viewport
+      ? viewport.height * (zoomed ? scale : 1)
+      : currentLayoutHeight;
+    const top = zoomed ? 0 : viewport?.offsetTop ?? 0;
     if (!Number.isFinite(height) || height <= 0 || !Number.isFinite(top))
       return;
+    layoutHeight = currentLayoutHeight;
     root.style.setProperty("--wallet-viewport-height", `${height}px`);
     root.style.setProperty("--wallet-viewport-top", `${Math.max(0, top)}px`);
     root.dataset["mobilePopupViewport"] = "true";
