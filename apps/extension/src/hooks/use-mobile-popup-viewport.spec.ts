@@ -132,6 +132,41 @@ it("falls back to window resize when VisualViewport is unavailable", () => {
   stop();
 });
 
+it.each([1.0000001192092896, 0.9999999403953552])(
+  "restores portrait height when Gecko reports normal zoom as %p",
+  (scale) => {
+    const { start, win, viewport, properties } = fixture();
+    viewport.height = 300;
+    const stop = start();
+    viewport.scale = scale;
+    viewport.height = 689;
+    viewport.emit("resize");
+    win.flushFrame();
+    expect(properties.get("--wallet-viewport-height")).toBe("689px");
+    stop();
+  }
+);
+
+it("resizes a zoomed wallet when the underlying window rotates", () => {
+  const { start, win, viewport, properties } = fixture();
+  win.innerHeight = viewport.height = 300;
+  const stop = start();
+  viewport.scale = 1.25;
+  viewport.height = 240;
+  viewport.offsetTop = 12;
+  viewport.emit("resize");
+  win.flushFrame();
+  expect(properties.get("--wallet-viewport-height")).toBe("300px");
+
+  win.innerHeight = 690;
+  viewport.height = 552;
+  win.emit("resize");
+  win.flushFrame();
+  expect(properties.get("--wallet-viewport-height")).toBe("690px");
+  expect(properties.get("--wallet-viewport-top")).toBe("0px");
+  stop();
+});
+
 it("does not reflow during pinch zoom and resumes when normal scale returns", () => {
   const { start, win, viewport, root, properties } = fixture();
   const stop = start();
