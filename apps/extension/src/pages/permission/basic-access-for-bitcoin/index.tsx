@@ -22,6 +22,7 @@ import { SupportedPaymentType } from "@keplr-wallet/types";
 import { InExtensionMessageRequester } from "@keplr-wallet/router-extension";
 import { BACKGROUND_PORT } from "@keplr-wallet/router";
 import { GuideBox } from "../../../components/guide-box";
+import { permissionOriginStyle } from "../origin-style";
 
 export const PermissionBasicAccessForBitcoinPage: FunctionComponent<{
   data: {
@@ -175,6 +176,7 @@ export const PermissionBasicAccessForBitcoinPage: FunctionComponent<{
           <Gutter size="1rem" />
 
           <Body1
+            style={permissionOriginStyle}
             color={
               theme.mode === "light"
                 ? ColorPalette["gray-300"]

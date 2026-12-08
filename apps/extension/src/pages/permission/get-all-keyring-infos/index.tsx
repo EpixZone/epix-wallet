@@ -17,6 +17,7 @@ import { useTheme } from "styled-components";
 import { handleExternalInteractionWithNoProceedNext } from "../../../utils";
 import { useNavigate } from "react-router";
 import { ApproveIcon, CancelIcon } from "../../../components/button";
+import { permissionOriginStyle } from "../origin-style";
 
 export const GlobalPermissionGetAllKeyRingInfosPage: FunctionComponent<{
   data: InteractionWaitingData<GlobalPermissionData>;
@@ -128,6 +129,7 @@ export const GlobalPermissionGetAllKeyRingInfosPage: FunctionComponent<{
           <Gutter size="1rem" />
 
           <Body1
+            style={permissionOriginStyle}
             color={
               theme.mode === "light"
                 ? ColorPalette["gray-300"]

@@ -15,6 +15,7 @@ import { handleExternalInteractionWithNoProceedNext } from "../../../utils";
 import SimpleBar from "simplebar-react";
 import { useNavigate } from "react-router";
 import { ApproveIcon, CancelIcon } from "../../../components/button";
+import { permissionOriginStyle } from "../origin-style";
 
 export const PermissionBasicAccessPage: FunctionComponent<{
   data: {
@@ -137,6 +138,7 @@ export const PermissionBasicAccessPage: FunctionComponent<{
           <Gutter size="1rem" />
 
           <Body1
+            style={permissionOriginStyle}
             color={
               theme.mode === "light"
                 ? ColorPalette["gray-300"]
