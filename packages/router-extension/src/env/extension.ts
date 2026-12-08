@@ -125,15 +125,21 @@ export class ExtensionEnv {
       let retries = 0;
       const openWindowAndGetTabId: () => Promise<number> = async () => {
         try {
-          const windowId = await openPopupWindow(url, undefined, {
+          const windowOrTabId = await openPopupWindow(url, undefined, {
             ignoreURIReplacement: options?.ignoreURIReplacement,
           });
-          const window = await browser.windows.get(windowId, {
-            populate: true,
-          });
-
-          // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-          const tabId = window.tabs![0].id!;
+          let tabId: number;
+          if (typeof browser.windows === "undefined") {
+            // GeckoView (the Epix Android shell) has no browser.windows:
+            // openPopupWindow opened a tab and returned the tab's id.
+            tabId = windowOrTabId;
+          } else {
+            const window = await browser.windows.get(windowOrTabId, {
+              populate: true,
+            });
+            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+            tabId = window.tabs![0].id!;
+          }
 
           if (tabId && options?.unstableOnClose) {
             const listener = (_tabId: number) => {
