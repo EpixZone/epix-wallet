@@ -23,6 +23,8 @@
 // object, so defining it here satisfies both the polyfill imports and the
 // direct global uses.
 
+import { createAlarms } from "./mobile-alarms";
+
 type Listener = (...args: any[]) => any;
 
 const stubEvent = () => {
@@ -344,11 +346,7 @@ const browserShim = {
     queryState: async () => "active",
     onStateChanged: stubEvent(),
   },
-  alarms: {
-    create: () => {},
-    clear: async () => true,
-    onAlarm: stubEvent(),
-  },
+  alarms: createAlarms(),
   notifications: {
     create: async () => "",
   },
