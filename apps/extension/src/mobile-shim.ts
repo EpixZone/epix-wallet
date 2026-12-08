@@ -468,4 +468,13 @@ function installLocalStoragePolyfill(): void {
 
 installLocalStoragePolyfill();
 
+// WKWebView ignores window.close() in a document it did not open by script.
+// Approval pages (connect, sign) close themselves that way once the user
+// answers, so the sheet stayed open on an empty page over the xite. Ask the
+// host app to close the sheet instead.
+const nativeClose = (window as any).webkit?.messageHandlers?.epixClose;
+if (nativeClose) {
+  (window as any).close = () => nativeClose.postMessage("");
+}
+
 export {};
