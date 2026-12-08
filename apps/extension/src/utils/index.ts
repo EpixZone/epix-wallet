@@ -6,3 +6,4 @@ export * from "./mobile-shell";
 export * from "./set-interaction-data-href";
 export * from "./hex-to-rgba";
 export * from "./favicon";
+export * from "./mobile-page";

@@ -1,5 +1,6 @@
 import { InteractionWaitingData } from "@keplr-wallet/background";
 import { isRunningInSidePanel } from "./side-panel";
+import { isMobilePage } from "./mobile-page";
 
 export const setInteractionDataHref = (
   interactionData: InteractionWaitingData
@@ -20,9 +21,12 @@ export const setInteractionDataHref = (
     uri = uri.slice(1);
   }
 
-  let url = browser.runtime.getURL(
-    `/${isRunningInSidePanel() ? "sidePanel" : "popup"}.html#/` + uri
-  );
+  const page = isRunningInSidePanel()
+    ? "sidePanel"
+    : isMobilePage(window.location.pathname)
+    ? "mobile"
+    : "popup";
+  let url = browser.runtime.getURL(`/${page}.html#/` + uri);
 
   if (url.includes("?")) {
     url += "&" + queryString;

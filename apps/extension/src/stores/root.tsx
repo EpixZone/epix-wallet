@@ -101,7 +101,7 @@ import {
   SwapUsageQueries,
   SwapQueries,
 } from "@keplr-wallet/stores-internal";
-import { setInteractionDataHref } from "../utils";
+import { isPopupPage, setInteractionDataHref } from "../utils";
 import {
   InteractionIdPingMsg,
   InteractionPingMsg,
@@ -270,7 +270,7 @@ export class RootStore {
         // popup 또는 side panel에서만 interaction을 처리할 수 있다...
         // XXX: register.html 등에서는 interaction을 처리할 수 없기 때문에
         //      이러한 경우를 막기 위해서 여기서 pathname을 확실하게 확인해야한다.
-        if (url.pathname === "/popup.html") {
+        if (isPopupPage(url.pathname)) {
           // popup이면 케플러가 여러 window 상에 동시에 존재하는게 힘들기 때문에 다 받아준다.
           return data;
         }
@@ -301,7 +301,7 @@ export class RootStore {
         // background의 interaction service에 처리할 수 있는 UI가 있다고 알려준다.
         // XXX: register.html 등에서는 interaction을 처리할 수 없기 때문에
         //      이러한 경우를 막기 위해서 여기서 pathname을 확실하게 확인해야한다.
-        if (url.pathname === "/popup.html") {
+        if (isPopupPage(url.pathname)) {
           return true;
         }
         if (url.pathname === "/sidePanel.html") {
