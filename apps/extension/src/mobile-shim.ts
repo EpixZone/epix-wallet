@@ -333,6 +333,10 @@ const browserShim = {
       throw new Error("tabs.get is not supported");
     },
     sendMessage: async () => undefined,
+    // The main page listens for tab switches (connected ecosystems). With one
+    // document there are none, but a missing event crashed the page on unlock.
+    onActivated: stubEvent(),
+    onCreated: stubEvent(),
     onUpdated: stubEvent(),
     onRemoved: stubEvent(),
   },
