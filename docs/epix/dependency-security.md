@@ -172,3 +172,83 @@ at the changed lockfile location. On September 30, the latest main analysis at
 `72a67cb805e81f5b62c02b6b29cb59d25731a622` still reports that one open alert.
 Neither the backport nor the browser packaging correction clears the affected
 npm version. The documentation lockfile has no findings.
+
+## December 2026 scan history
+
+On December 8, 2026, osv-scanner 2.0.2 and Trivy 0.70.0 (the versions the
+security workflow uses) each reported the same 81 findings across both
+lockfiles. All of them are new advisories against existing dependencies.
+
+These were fixed by moving the pinned resolutions to patched releases in the
+same major version:
+
+| Package | Lockfile | From | To | Advisories |
+| --- | --- | --- | --- | --- |
+| `cross-spawn` | root | 6.0.6 | 6.0.10 | GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f |
+| `cross-spawn` | root, docs | 7.0.6 | 7.1.2 | same as above |
+| `react-router`, `react-router-dom` | root | 7.18.4 | 7.18.5 | GHSA-2rq8-3rm6-2w8f, GHSA-qhgm-jj2j-75wj |
+| `ws` | root, docs | 7.5.13 | 7.5.14 | GHSA-37g9-w4hg-h9qr |
+| `ws` | root, docs | 8.22.0 | 8.23.1 | GHSA-37g9-w4hg-h9qr |
+| `terser` | root, docs | 5.14.2 to 5.51.2 | 5.51.4 | GHSA-6jpm-p5cq-9q44 |
+| `node-forge` | root | 1.4.3 | 1.4.4 | GHSA-w73w-hhm4-q25p |
+| `minimatch` | root, docs | 11.0.9 | 11.0.10 | GHSA-3924-r96c-gp9w |
+| `http-proxy-middleware` | docs | 2.0.10 | 2.0.12 | GHSA-hvp5-3mrg-q5hg, GHSA-vp89-2qrg-8fwc |
+| `websocket-driver` | docs | 0.7.5 | 0.8.3 | 8 advisories, fixed in 0.8.3 |
+| `tar` | root, docs | 7.5.22 | 7.5.24 | GHSA-ph3c-p786-j4rp only |
+
+React Router 7.18.5 changes only server rendering and turbo-stream decoding.
+The extension uses `HashRouter`, so neither path runs in the wallet.
+`react-router-dom` is pinned to the same version because it depends on an exact
+`react-router` version. The cross-spawn changes affect only Windows `cmd.exe`
+argument escaping. 6.0.10 and 7.1.2 also include the maintainer's fix for a
+batch-file regression in the first patched releases. The terser update changes
+source map handling only when an input source map is given. The production
+extension build emits no source maps.
+
+websocket-driver 0.8 turns off the old draft-75/76 WebSocket protocols by
+default. Its public API is the same. It is reached only through
+`webpack-dev-server`, `sockjs`, and `faye-websocket` in the docs development
+server. `webpack-dev-server` loads its SockJS server only when the server type
+is `sockjs`. The default is `ws`, and Docusaurus does not change it.
+
+The stale `ws@^5.1.1` and `ws@^6.x` resolutions match no current request. They
+now point at the patched 5.2.8 and 6.2.7 releases so they cannot bring back a
+known vulnerable version.
+
+### Remaining findings
+
+After these updates, 46 findings remain in each scanner. They are not fixed,
+and the security scan still fails on them.
+
+**tar 7.5.24 (22 advisories in each lockfile).** These are fixed only in tar
+8.0.0 or later: [CVE-2026-140118](https://github.com/advisories/GHSA-343g-5v7x-x325), [CVE-2026-140119](https://github.com/advisories/GHSA-5qxq-cgm8-6j7r), [CVE-2026-140229](https://github.com/advisories/GHSA-9239-v992-p74f), [CVE-2026-140230](https://github.com/advisories/GHSA-xm6h-2993-3ch9), [CVE-2026-140231](https://github.com/advisories/GHSA-9hmx-4f52-v64x), [CVE-2026-140234](https://github.com/advisories/GHSA-wpwg-r92p-fjjh), [CVE-2026-140235](https://github.com/advisories/GHSA-rgjp-p5j7-w36x), [CVE-2026-140236](https://github.com/advisories/GHSA-qv2w-fc3h-pm27), [CVE-2026-140237](https://github.com/advisories/GHSA-p96f-8xj2-g85p), [CVE-2026-140238](https://github.com/advisories/GHSA-mpg7-vg3p-wc3m), [CVE-2026-140239](https://github.com/advisories/GHSA-ffhw-4r4q-5cwv), [CVE-2026-140240](https://github.com/advisories/GHSA-7c32-79xj-j3jp) (fixed in 8.0.2), [CVE-2026-140241](https://github.com/advisories/GHSA-72fp-85cc-g945), [CVE-2026-140244](https://github.com/advisories/GHSA-mhqm-9wj8-w7r4), [CVE-2026-140245](https://github.com/advisories/GHSA-jmj2-9c5q-vw73), [CVE-2026-140246](https://github.com/advisories/GHSA-hqgx-p3r3-2cfg), [CVE-2026-140247](https://github.com/advisories/GHSA-gvrf-jx37-rjv5), [CVE-2026-140248](https://github.com/advisories/GHSA-6wwr-g865-f46r), [CVE-2026-140249](https://github.com/advisories/GHSA-4pf9-5fpx-xmr6), [CVE-2026-140250](https://github.com/advisories/GHSA-3wwj-8j6r-q339), [CVE-2026-140251](https://github.com/advisories/GHSA-98v3-7xjr-fg83), and [CVE-2026-140252](https://github.com/advisories/GHSA-25mm-r35j-6hgm).
+There is no 7.x backport. tar 8 is a new API without Node streams or
+callbacks. `node-gyp` pipes downloads through `tar.extract()` with
+`stream.pipeline`, and `pacote` uses `tar.x()` and `tar.c()` as streams, so
+forcing tar 8 would break them. No release of `node-gyp` (13.1.0), `pacote`
+(22.0.2), or `lerna` (10.1.3) uses tar 8 yet.
+
+tar is used only by install, native build, and publish tooling: Yarn's
+implicit `node-gyp` for native modules, the root `node-gyp` devDependency,
+lerna and its `pacote`, and `cacache`. It is not part of the wallet bundle.
+`pacote` extracts integrity-checked npm registry tarballs. `node-gyp` extracts
+Node header tarballs downloaded from nodejs.org over HTTPS, but it checks the
+SHASUMS file only after extraction, so it relies on HTTPS until then.
+
+**glob 7.2.3 and 8.1.0 (GHSA-c6wh-w8c3-cv3g, CVE-2026-144291, root lockfile).**
+The advisory covers every glob version before 14.0.6, but there is no patched
+7.x or 8.x release. The bug is in glob 9's ignore handling, which pastes the
+`root` or `cwd` path into an ignore pattern and parses it again, so braces in
+the path expand. In the installed 7.2.3 and 8.1.0, `ignoreMap` builds the
+matcher from the ignore pattern only, and `root` is used only through
+`path.join`. These versions do not contain the affected code. glob 7 is used
+by jest 29, `test-exclude`, `rimraf` 3, and `node-gyp` 9. glob 8 is used by
+`cacache` 16, `@npmcli/map-workspaces` 3, and `unified-engine` 10. These
+callers use the callback API that glob 9 removed, so glob cannot be forced
+forward. All of them are test, build, or lint tooling.
+
+Clearing these findings in CI needs either upstream releases or scanner
+exceptions. Exceptions are not added in this change. If they are added later,
+they should be limited to tar and to glob 7.2.3 and 8.1.0, carry an expiry
+date, and be removed once node-tar ships 7.x fixes or `node-gyp`, `pacote`,
+and lerna move to tar 8.
