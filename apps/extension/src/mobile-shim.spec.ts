@@ -47,6 +47,13 @@ describe("mobile browser shim", () => {
     expect(host.close).not.toHaveBeenCalled();
   });
 
+  it("closes the sheet natively when an approval page calls window.close", () => {
+    host.close();
+    expect(
+      host.webkit.messageHandlers.epixClose.postMessage
+    ).toHaveBeenCalledWith("");
+  });
+
   async function replyToRead(): Promise<void> {
     const keys = requests.find((request) => request.op.cmd === "keys");
     expect(keys).toBeDefined();

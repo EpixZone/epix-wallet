@@ -23,6 +23,8 @@
 // object, so defining it here satisfies both the polyfill imports and the
 // direct global uses.
 
+import { createAlarms } from "./mobile-alarms";
+
 type Listener = (...args: any[]) => any;
 
 const stubEvent = () => {
@@ -331,6 +333,10 @@ const browserShim = {
       throw new Error("tabs.get is not supported");
     },
     sendMessage: async () => undefined,
+    // The main page listens for tab switches (connected ecosystems). With one
+    // document there are none, but a missing event crashed the page on unlock.
+    onActivated: stubEvent(),
+    onCreated: stubEvent(),
     onUpdated: stubEvent(),
     onRemoved: stubEvent(),
   },
@@ -344,11 +350,7 @@ const browserShim = {
     queryState: async () => "active",
     onStateChanged: stubEvent(),
   },
-  alarms: {
-    create: () => {},
-    clear: async () => true,
-    onAlarm: stubEvent(),
-  },
+  alarms: createAlarms(),
   notifications: {
     create: async () => "",
   },
@@ -466,4 +468,11 @@ function installLocalStoragePolyfill(): void {
 
 installLocalStoragePolyfill();
 
-export {};
+// WKWebView ignores window.close() in a document it did not open by script.
+// Approval pages (connect, sign) close themselves that way once the user
+// answers, so the sheet stayed open on an empty page over the xite. Ask the
+// host app to close the sheet instead.
+const nativeClose = (window as any).webkit?.messageHandlers?.epixClose;
+if (nativeClose) {
+  (window as any).close = () => nativeClose.postMessage("");
+}

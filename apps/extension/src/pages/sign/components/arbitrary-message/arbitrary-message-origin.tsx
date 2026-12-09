@@ -60,6 +60,7 @@ export const ArbitraryMsgRequestOrigin: FunctionComponent<
         <Gutter size="0.5rem" />
 
         <Body1
+          style={{ minWidth: 0, overflowWrap: "anywhere" }}
           color={
             theme.mode === "light"
               ? ColorPalette["black"]
