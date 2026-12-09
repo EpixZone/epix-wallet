@@ -60,6 +60,9 @@ jobs:
           output: trivy.sarif
           exit-code: "1"
           severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          # Accepted advisories, each limited to exact package versions and an
+          # expiry date. See docs/epix/dependency-security.md.
+          trivyignores: .trivyignore.yaml
       - uses: github/codeql-action/upload-sarif@df409f7d9260372bd5f19e5b04e83cb3c43714ae # v3.27.9
         if: always()
         with:
