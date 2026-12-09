@@ -21,11 +21,12 @@ export const setInteractionDataHref = (
     uri = uri.slice(1);
   }
 
-  const page = isRunningInSidePanel()
-    ? "sidePanel"
-    : isMobilePage(window.location.pathname)
-    ? "mobile"
-    : "popup";
+  let page = "popup";
+  if (isRunningInSidePanel()) {
+    page = "sidePanel";
+  } else if (isMobilePage(window.location.pathname)) {
+    page = "mobile";
+  }
   let url = browser.runtime.getURL(`/${page}.html#/` + uri);
 
   if (url.includes("?")) {

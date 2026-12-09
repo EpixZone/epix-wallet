@@ -129,7 +129,7 @@ export class ExtensionEnv {
             ignoreURIReplacement: options?.ignoreURIReplacement,
           });
           let tabId: number;
-          if (typeof browser.windows === "undefined") {
+          if (browser.windows === undefined) {
             // GeckoView (the Epix Android shell) has no browser.windows:
             // openPopupWindow opened a tab and returned the tab's id.
             tabId = windowOrTabId;

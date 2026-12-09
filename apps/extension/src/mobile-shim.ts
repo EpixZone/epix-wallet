@@ -476,5 +476,3 @@ const nativeClose = (window as any).webkit?.messageHandlers?.epixClose;
 if (nativeClose) {
   (window as any).close = () => nativeClose.postMessage("");
 }
-
-export {};

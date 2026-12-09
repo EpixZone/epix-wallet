@@ -48,12 +48,12 @@ export function createAlarms() {
       (typeof nameOrInfo === "string" ? maybeInfo : nameOrInfo) || {};
     clear(name);
     const periodMs = (info.periodInMinutes || 0) * 60000;
-    const delayMs =
-      info.when !== undefined
-        ? Math.max(0, info.when - Date.now())
-        : info.delayInMinutes !== undefined
-        ? info.delayInMinutes * 60000
-        : periodMs;
+    let delayMs = periodMs;
+    if (info.when !== undefined) {
+      delayMs = Math.max(0, info.when - Date.now());
+    } else if (info.delayInMinutes !== undefined) {
+      delayMs = info.delayInMinutes * 60000;
+    }
     const schedule = (ms: number) => {
       const entry = {
         info,
@@ -66,7 +66,10 @@ export function createAlarms() {
             alarms.delete(name);
           }
           if (alarm) {
-            for (const listener of [...onAlarm._listeners]) {
+            // A snapshot, so a listener that removes itself does not change
+            // the set being iterated.
+            const listeners = Array.from(onAlarm._listeners);
+            for (const listener of listeners) {
               listener(alarm);
             }
           }
@@ -78,14 +81,18 @@ export function createAlarms() {
   };
   return {
     create,
-    get: async (name = "") => describe(name),
-    getAll: async () =>
-      [...alarms.keys()].map((name) => describe(name) as Alarm),
-    clear: async (name = "") => clear(name),
-    clearAll: async () => {
+    // browser.alarms methods return promises.
+    get: (name = "") => Promise.resolve(describe(name)),
+    getAll: () =>
+      Promise.resolve(
+        Array.from(alarms.keys(), (name) => describe(name) as Alarm)
+      ),
+    clear: (name = "") => Promise.resolve(clear(name)),
+    clearAll: () => {
       const had = alarms.size > 0;
-      for (const name of [...alarms.keys()]) clear(name);
-      return had;
+      // Deleting the current key while iterating a Map is safe.
+      for (const name of alarms.keys()) clear(name);
+      return Promise.resolve(had);
     },
     onAlarm,
   };
