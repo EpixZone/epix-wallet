@@ -1,18 +1,23 @@
 import { startWalletTransferScanner } from "./wallet-transfer-scanner";
 import { BrowserQRCodeReader } from "@zxing/browser";
 import {
+  BarcodeFormat,
   ChecksumException,
   DecodeHintType,
   FormatException,
   NotFoundException,
+  QRCodeWriter,
 } from "@zxing/library";
 
 const mockDecodeFromVideoElement = jest.fn();
 const mockDecodeFromCanvas = jest.fn();
+const mockDecodeBitmap = jest.fn();
 jest.mock("@zxing/browser", () => ({
+  ...jest.requireActual("@zxing/browser"),
   BrowserQRCodeReader: jest.fn().mockImplementation(() => ({
     decodeFromVideoElement: mockDecodeFromVideoElement,
     decodeFromCanvas: mockDecodeFromCanvas,
+    decodeBitmap: mockDecodeBitmap,
   })),
 }));
 
@@ -36,7 +41,12 @@ describe("wallet QR camera lifecycle", () => {
   const createElement = jest.fn();
   const context = {
     clearRect: jest.fn(),
+    getImageData: jest.fn(),
     drawImage: jest.fn(),
+    save: jest.fn(),
+    restore: jest.fn(),
+    translate: jest.fn(),
+    rotate: jest.fn(),
     imageSmoothingEnabled: true,
   };
   const getContext = jest.fn();
@@ -99,7 +109,14 @@ describe("wallet QR camera lifecycle", () => {
       },
       getContext,
     } as unknown as HTMLCanvasElement;
+    mockDecodeBitmap.mockReset().mockImplementation(() => {
+      throw new NotFoundException();
+    });
+    context.getImageData.mockReset().mockImplementation((_x, _y, w, h) => ({
+      data: new Uint8ClampedArray(w * h * 4),
+    }));
     context.clearRect.mockReset();
+    context.rotate.mockReset();
     context.drawImage.mockReset();
     getContext.mockReset().mockReturnValue(context);
     createElement.mockReset().mockReturnValue(fallbackCanvas);
@@ -164,7 +181,13 @@ describe("wallet QR camera lifecycle", () => {
       );
       expect(createElement).toHaveBeenCalledWith("canvas");
       expect(context.clearRect).toHaveBeenCalledWith(0, 0, 1600, 900);
-      expect(context.drawImage).toHaveBeenCalledWith(native, 0, 0, 1600, 900);
+      expect(context.drawImage).toHaveBeenCalledWith(
+        native,
+        -800,
+        -450,
+        1600,
+        900
+      );
       expect(smoothingAtDraw).toBe(false);
       expect(onScan).toHaveBeenCalledTimes(1);
       expect(onScan).toHaveBeenCalledWith("transfer");
@@ -256,8 +279,8 @@ describe("wallet QR camera lifecycle", () => {
       );
       expect(context.drawImage).toHaveBeenCalledWith(
         native,
-        0,
-        0,
+        -scaledWidth / 2,
+        -scaledHeight / 2,
         scaledWidth,
         scaledHeight
       );
@@ -298,34 +321,140 @@ describe("wallet QR camera lifecycle", () => {
     }
   );
 
-  it("reuses its canvas, reapplies nearest sampling after resize, and disposes once", async () => {
+  it("changes the sampling grid after misses without restarting the camera", async () => {
     const smoothing: boolean[] = [];
     context.drawImage.mockImplementation(() => {
       smoothing.push(context.imageSmoothingEnabled);
     });
     const stop = startWalletTransferScanner(video, jest.fn(), jest.fn());
     await flush();
-    for (const native of [frame(), frame(), frame(720, 1280)]) {
-      expect(() => readerAt().decodeFromCanvas(native)).toThrow(
-        NotFoundException
-      );
-    }
+    for (let i = 0; i < 6; i++) scanFrame(frame(1920, 1080));
     expect(createElement).toHaveBeenCalledTimes(1);
-    expect(getContext).toHaveBeenCalledTimes(1);
-    expect(widthWrites).toEqual([1600, 900]);
-    expect(heightWrites).toEqual([900, 1600]);
-    expect(context.clearRect).toHaveBeenCalledTimes(3);
-    expect(smoothing).toEqual([false, false, false]);
+    // The sharpener also reads the same canvas through ZXing.
+    expect(getContext).toHaveBeenCalledTimes(2);
+    expect(context.clearRect).toHaveBeenCalledTimes(6);
+    expect(smoothing).toEqual([false, true, true, true, false, false]);
+    expect(context.clearRect.mock.calls[2]).toEqual([0, 0, 810, 810]);
+    expect(context.getImageData).toHaveBeenCalledWith(0, 0, 768, 768);
+    expect(context.rotate.mock.calls[1][0]).toBeLessThan(0);
+    expect(context.rotate.mock.calls[3][0]).toBeGreaterThan(0);
+    expect(context.drawImage.mock.calls[2].slice(-2)).toEqual([1440, 810]);
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+    expect(trackStop).not.toHaveBeenCalled();
+    expect(applyConstraints).not.toHaveBeenCalled();
+    expect(mockDecodeFromCanvas).toHaveBeenCalledTimes(11);
+    expect(mockDecodeBitmap).toHaveBeenCalledTimes(1);
     stop();
     stop();
-    expect(widthWrites).toEqual([1600, 900, 0]);
-    expect(heightWrites).toEqual([900, 1600, 0]);
+    expect(widthWrites[widthWrites.length - 1]).toBe(0);
+    expect(heightWrites[heightWrites.length - 1]).toBe(0);
     expect(() => readerAt().decodeFromCanvas(frame())).toThrow(
       NotFoundException
     );
     expect(createElement).toHaveBeenCalledTimes(1);
-    expect(mockDecodeFromCanvas).toHaveBeenCalledTimes(6);
+    expect(mockDecodeFromCanvas).toHaveBeenCalledTimes(11);
+    expect(mockDecodeBitmap).toHaveBeenCalledTimes(1);
+  });
+
+  it("recovers a small centered code while still trying each full frame", async () => {
+    const onScan = jest.fn().mockReturnValue(true);
+    const stop = startWalletTransferScanner(video, onScan, jest.fn());
+    await flush();
+    const portrait = frame(960, 1280);
+    for (let i = 0; i < 3; i++) scanFrame(portrait);
+    mockDecodeFromCanvas
+      .mockImplementationOnce(() => {
+        throw new NotFoundException();
+      })
+      .mockReturnValueOnce({ getText: () => "transfer" });
+    scanFrame(portrait);
+    expect(
+      mockDecodeFromCanvas.mock.calls.filter(([c]) => c === portrait)
+    ).toHaveLength(4);
+    expect(context.clearRect).toHaveBeenLastCalledWith(0, 0, 960, 960);
+    expect(context.translate).toHaveBeenLastCalledWith(480, 480);
+    expect(context.rotate).toHaveBeenLastCalledWith((9 * Math.PI) / 180);
+    expect(context.drawImage).toHaveBeenLastCalledWith(
+      portrait,
+      -960,
+      -1280,
+      1920,
+      2560
+    );
+    expect(onScan).toHaveBeenCalledWith("transfer");
+    expect(trackStop).toHaveBeenCalledTimes(1);
+    expect([fallbackCanvas.width, fallbackCanvas.height]).toEqual([0, 0]);
+    stop();
+  });
+
+  it("recovers a blurred QR with the real decoder and leaves the source intact", async () => {
+    const size = 240;
+    const payload = "epix-wallet:1:" + "x".repeat(320);
+    const code = new QRCodeWriter().encode(
+      payload,
+      BarcodeFormat.QR_CODE,
+      size,
+      size,
+      new Map()
+    );
+    // A three-pixel box blur blends adjacent black and white modules.
+    const data = new Uint8ClampedArray(size * size * 4).fill(255);
+    for (let y = 1; y < size - 1; y++) {
+      for (let x = 1; x < size - 1; x++) {
+        let black = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            if (code.get(x + dx, y + dy)) black++;
+          }
+        }
+        const offset = 4 * (y * size + x);
+        data.fill(255 * (1 - black / 9), offset, offset + 3);
+      }
+    }
+    const original = data.slice();
+    context.getImageData.mockReturnValue({ data });
+    const native = Object.assign(frame(size, size), { getContext });
+    const real =
+      jest.requireActual<typeof import("@zxing/browser")>("@zxing/browser");
+    const reader = new real.BrowserQRCodeReader(
+      new Map([[DecodeHintType.TRY_HARDER, true]])
+    );
+    expect(() => reader.decodeFromCanvas(native)).toThrow();
+    mockDecodeBitmap.mockImplementationOnce((bitmap) =>
+      reader.decodeBitmap(bitmap)
+    );
+    const onScan = jest.fn().mockReturnValue(true);
+    const stop = startWalletTransferScanner(video, onScan, jest.fn());
+    await flush();
+    for (let i = 0; i < 5; i++) scanFrame(native);
+    expect(onScan).toHaveBeenCalledTimes(1);
+    expect(onScan).toHaveBeenCalledWith(payload);
+    expect(data.every((v, i) => v === original[i])).toBe(true);
+    expect(trackStop).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it("refreshes the capture canvas when the camera rotates or settles", async () => {
+    const capture = Object.assign(frame(720, 1280), { getContext });
+    const onScan = jest.fn().mockReturnValue(false);
+    const stop = startWalletTransferScanner(video, onScan, jest.fn());
+    await flush();
+    mockDecodeFromCanvas.mockReturnValue({ getText: () => "QR" });
+    for (const [width, height] of [
+      [1280, 720],
+      [1920, 1080],
+      [1080, 1920],
+    ]) {
+      Object.assign(video, { videoWidth: width, videoHeight: height });
+      scanFrame(capture);
+      expect([capture.width, capture.height]).toEqual([width, height]);
+      expect(context.drawImage).toHaveBeenLastCalledWith(video, 0, 0);
+      scanFrame(capture);
+    }
     expect(context.drawImage).toHaveBeenCalledTimes(3);
+    expect(onScan).toHaveBeenCalledTimes(6);
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+    stop();
   });
 
   it("keeps intermediate allocations bounded when HD frames rotate", async () => {
@@ -342,7 +471,7 @@ describe("wallet QR camera lifecycle", () => {
     }
     expect(createElement).toHaveBeenCalledTimes(1);
     expect(Math.max(...allocationSizes)).toBeLessThanOrEqual(4_000_000);
-    expect([fallbackCanvas.width, fallbackCanvas.height]).toEqual([2400, 1350]);
+    expect([fallbackCanvas.width, fallbackCanvas.height]).toEqual([810, 810]);
     stop();
   });
 
@@ -545,6 +674,35 @@ describe("wallet QR camera lifecycle", () => {
     });
     expect(mockDecodeFromVideoElement).toHaveBeenCalled();
     stop();
+  });
+
+  it("preserves camera constraints and leaves existing continuous focus alone", async () => {
+    const constraints = {
+      width: { ideal: 1920 },
+      facingMode: { ideal: "environment" },
+    };
+    getCapabilities.mockReturnValue({ focusMode: ["continuous"] });
+    const camera = {
+      ...track,
+      getSettings: jest.fn().mockReturnValue({ focusMode: "continuous" }),
+      getConstraints: () => constraints,
+    };
+    getUserMedia.mockResolvedValue({
+      ...stream,
+      getVideoTracks: () => [camera],
+    });
+    const stop = startWalletTransferScanner(video, jest.fn(), jest.fn());
+    await flush();
+    expect(applyConstraints).not.toHaveBeenCalled();
+    stop();
+    camera.getSettings.mockReturnValue({ focusMode: "manual" });
+    const stopNext = startWalletTransferScanner(video, jest.fn(), jest.fn());
+    await flush();
+    expect(applyConstraints).toHaveBeenCalledWith({
+      ...constraints,
+      advanced: [{ focusMode: "continuous" }],
+    });
+    stopNext();
   });
 
   it("continues scanning when optional focus control fails", async () => {
