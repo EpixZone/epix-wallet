@@ -195,6 +195,9 @@ same major version:
 | `http-proxy-middleware` | docs | 2.0.10 | 2.0.12 | GHSA-hvp5-3mrg-q5hg, GHSA-vp89-2qrg-8fwc |
 | `websocket-driver` | docs | 0.7.5 | 0.8.3 | 8 advisories, fixed in 0.8.3 |
 | `tar` | root, docs | 7.5.22 | 7.5.24 | GHSA-ph3c-p786-j4rp only |
+| `semver` | root | 5.7.2 | 5.7.3 | GHSA-rfgr-cjwv-66j6 (added December 18) |
+| `semver` | root, docs | 6.3.1 | 6.3.2 | same as above |
+| `semver` | root, docs | 7.6.3, 7.7.4, 7.8.5 | 7.8.6 | same as above |
 
 React Router 7.18.5 changes only server rendering and turbo-stream decoding.
 The extension uses `HashRouter`, so neither path runs in the wallet.

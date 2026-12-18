@@ -25,6 +25,8 @@ jobs:
       - run: yarn install --immutable
       - name: Provider injection regressions
         run: node --test scripts/provider-injection.test.cjs scripts/provider-bootstrap.test.cjs
+      - name: Swap fee guard
+        run: node --test scripts/swap-fee-guard.test.cjs
       - name: Security regressions
         run: |
           yarn test:dependency-security
