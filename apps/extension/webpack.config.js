@@ -10,6 +10,12 @@ const fs = require("fs");
 const {
   EllipticBuildGuardPlugin,
 } = require("../../scripts/elliptic-build-guard.cjs");
+const {
+  assertNoUpstreamSwapFeeEndpoint,
+} = require("../../scripts/swap-fee-guard.cjs");
+
+// No Epix build may enable the upstream Keplr swap fee path.
+assertNoUpstreamSwapFeeEndpoint(process.env);
 
 const analyticsEnvironmentKeys = [
   "KEPLR_EXT_AMPLITUDE_API_KEY",
