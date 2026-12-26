@@ -1,11 +1,7 @@
-import React, { FunctionComponent, useId } from "react";
+import React, { FunctionComponent } from "react";
 import { useIntl } from "react-intl";
 import styled, { useTheme } from "styled-components";
-import {
-  DSColor,
-  DSTypography,
-  WarningTriangleIcon,
-} from "@keplr-wallet/design-system";
+import { DSTypography } from "@keplr-wallet/design-system";
 import { Box } from "../box";
 import { Stack } from "../stack";
 import { Column, Columns } from "../column";
@@ -37,17 +33,6 @@ const RoutingSwitch = styled.button`
   font: inherit;
   text-align: start;
   cursor: pointer;
-`;
-
-const RoutingWarning = styled.div`
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-  padding: 0.625rem;
-  border-radius: 0.5rem;
-  background: ${DSColor.fill.warning.medium_10};
-  overflow-wrap: anywhere;
 `;
 
 // The node dashboard's configuration page, where the deeper Tor / I2P (and all
@@ -101,7 +86,6 @@ export const EpixNetworkPanel: FunctionComponent<{
   const isLight = theme.mode === "light";
 
   const { available, status, torClearnet, setTorClearnet } = useEpixStatus();
-  const warningId = useId();
 
   const sub = isLight ? ColorPalette["gray-300"] : ColorPalette["gray-200"];
   const card = isLight ? ColorPalette["gray-50"] : ColorPalette["gray-500"];
@@ -179,7 +163,6 @@ export const EpixNetworkPanel: FunctionComponent<{
             type="button"
             role="switch"
             aria-checked={torClearnet}
-            aria-describedby={torClearnet ? warningId : undefined}
             onClick={() => setTorClearnet(!torClearnet)}
           >
             <DSTypography size="textXs">
@@ -187,22 +170,6 @@ export const EpixNetworkPanel: FunctionComponent<{
             </DSTypography>
             <Toggle isOpen={torClearnet} size="small" />
           </RoutingSwitch>
-          <div role="status" id={warningId}>
-            {torClearnet ? (
-              <RoutingWarning>
-                <WarningTriangleIcon
-                  aria-hidden="true"
-                  size={20}
-                  color={DSColor.typography.warning.medium}
-                />
-                <DSTypography size="textXs" color={DSColor.typography.primary}>
-                  {intl.formatMessage({
-                    id: "page.setting.epix.tor.wallet-warning",
-                  })}
-                </DSTypography>
-              </RoutingWarning>
-            ) : null}
-          </div>
         </Box>
 
         {/* I2P */}

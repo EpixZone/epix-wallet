@@ -14,7 +14,7 @@ jest.mock("./use-epix-status", () => ({
 }));
 
 it.each([false, true])(
-  "links the wallet warning to the Tor switch only when routing is on (rounded %s)",
+  "shows the saved Tor routing choice without a wallet notice (rounded %s)",
   (rounded) => {
     const render = (torClearnet: boolean) => {
       jest.mocked(useEpixStatus).mockReturnValue({
@@ -32,15 +32,12 @@ it.each([false, true])(
         </IntlProvider>
       );
     };
-    const warning = messages["page.setting.epix.tor.wallet-warning"];
-    const on = render(true);
-    expect(on).toContain(warning);
-    expect(on).toMatch(
-      /role="switch" aria-checked="true" aria-describedby="([^"]+)"[\s\S]*role="status" id="\1"/
-    );
-    const off = render(false);
-    expect(off).toContain('aria-checked="false"');
-    expect(off).not.toContain("aria-describedby");
-    expect(off).not.toContain(warning);
+    for (const enabled of [true, false]) {
+      const panel = render(enabled);
+      expect(panel).toContain(messages["page.setting.epix.route-clearnet"]);
+      expect(panel).toContain(`role="switch" aria-checked="${enabled}"`);
+      expect(panel).not.toContain("aria-describedby");
+      expect(panel).not.toContain('role="status"');
+    }
   }
 );
