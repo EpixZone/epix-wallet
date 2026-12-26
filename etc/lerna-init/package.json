@@ -1,0 +1,16 @@
+{
+  "name": "@epix/lerna-init",
+  "version": "8.2.2-epix.1",
+  "private": true,
+  "description": "Lerna package initializer without promzard",
+  "license": "ISC",
+  "main": "index.js",
+  "peerDependencies": {
+    "@lerna/create": "9.0.3"
+  },
+  "dependencies": {
+    "@npmcli/package-json": "^7.0.0",
+    "read": "^4.0.0",
+    "semver": "^7.7.2"
+  }
+}

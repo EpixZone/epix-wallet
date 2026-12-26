@@ -18,6 +18,21 @@ The targeted resolutions keep compatible major versions where patched releases
 exist. Version selectors use `package@range`; Yarn 3 does not match the
 `package@npm:range` form against ordinary dependency requests.
 
+Both lockfiles use `domutils` 4.1.2. Our Yarn patch re-exports the six
+`domhandler` predicates that older selector adapters expect. It leaves
+the new traversal and serialization code intact. Remove the patch once
+RenderKid and the documentation tools use compatible selector adapters.
+
+Lerna 9 uses `init-package-json` 8.2.2 for `lerna create`. Its template
+loader, `promzard`, has [no patched release for GHSA-fc4x-77cm-c82f](https://github.com/advisories/GHSA-fc4x-77cm-c82f).
+The root resolution points to an ISC-licensed adaptation of
+[`init-package-json` 8.2.2](https://github.com/npm/init-package-json/tree/v8.2.2)
+in `etc/lerna-init`. It accepts only Lerna's bundled template, uses fixed
+function parameters and passes configuration as data. This removes
+`promzard` from the dependency tree. The initializer is only for Lerna.
+When upgrading Lerna, check for a fixed upstream loader and run the
+package creation regression before retiring the local copy.
+
 The `decode-uri-component` Yarn patch changes only the 0.5.1 module export and
 package module type to CommonJS. Its upstream security fix is unchanged. The
 older `query-string` dependency expects `require()` to return a callable decoder;

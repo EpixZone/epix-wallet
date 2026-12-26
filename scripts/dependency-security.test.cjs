@@ -1,6 +1,9 @@
 const assert = require("node:assert/strict");
+const { mkdir, mkdtemp, readFile, rm } = require("node:fs/promises");
 const { createRequire } = require("node:module");
 const { createServer } = require("node:http");
+const { tmpdir } = require("node:os");
+const { join } = require("node:path");
 const test = require("node:test");
 
 const relayRequire = createRequire(
@@ -13,6 +16,43 @@ const axios = require("axios");
 const bs58check = require("bs58check");
 const protobuf = require("protobufjs");
 const Long = require("long");
+
+test("RenderKid can match elements parsed with the updated DOM utilities", () => {
+  const fromRenderKid = createRequire(require.resolve("renderkid"));
+  const { parseDocument } = fromRenderKid("htmlparser2");
+  const { selectAll } = fromRenderKid("css-select");
+  const doc = parseDocument('<div><span class="message">ok</span></div>');
+  const matches = selectAll("div > span.message", doc.children);
+  assert.equal(matches.length, 1);
+  assert.equal(matches[0].children[0].data, "ok");
+});
+
+test("Lerna creates packages using only its built-in template", async (t) => {
+  const fromLerna = createRequire(require.resolve("@lerna/create"));
+  const init = fromLerna("init-package-json");
+  const template = fromLerna.resolve("@lerna/create/lib/lerna-module-data");
+  const root = await mkdtemp(join(tmpdir(), "lerna-init-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const dir = join(root, "example");
+  await mkdir(dir);
+  const options = {
+    yes: true,
+    silent: true,
+    private: true,
+    files: ["lib"],
+    "init-version": "1.2.3",
+  };
+  await assert.rejects(
+    init(dir, __filename, options),
+    /built-in Lerna template/
+  );
+  await init(dir, template, options);
+  const pkg = JSON.parse(await readFile(join(dir, "package.json"), "utf8"));
+  assert.equal(pkg.name, "example");
+  assert.equal(pkg.version, "1.2.3");
+  assert.equal(pkg.private, true);
+  assert.deepEqual(pkg.files, ["lib"]);
+});
 
 test("query-string can call the patched URI decoder from CommonJS", () => {
   assert.deepEqual(
