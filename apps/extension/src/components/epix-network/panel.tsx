@@ -1,6 +1,11 @@
-import React, { FunctionComponent } from "react";
+import React, { FunctionComponent, useId } from "react";
 import { useIntl } from "react-intl";
-import { useTheme } from "styled-components";
+import styled, { useTheme } from "styled-components";
+import {
+  DSColor,
+  DSTypography,
+  WarningTriangleIcon,
+} from "@keplr-wallet/design-system";
 import { Box } from "../box";
 import { Stack } from "../stack";
 import { Column, Columns } from "../column";
@@ -18,6 +23,32 @@ const StatusDot: FunctionComponent<{ color: string }> = ({ color }) => (
     backgroundColor={color}
   />
 );
+
+const RoutingSwitch = styled.button`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+`;
+
+const RoutingWarning = styled.div`
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding: 0.625rem;
+  border-radius: 0.5rem;
+  background: ${DSColor.fill.warning.medium_10};
+  overflow-wrap: anywhere;
+`;
 
 // The node dashboard's configuration page, where the deeper Tor / I2P (and all
 // other node) settings live. Opened in a new browser tab from the panel.
@@ -70,6 +101,7 @@ export const EpixNetworkPanel: FunctionComponent<{
   const isLight = theme.mode === "light";
 
   const { available, status, torClearnet, setTorClearnet } = useEpixStatus();
+  const warningId = useId();
 
   const sub = isLight ? ColorPalette["gray-300"] : ColorPalette["gray-200"];
   const card = isLight ? ColorPalette["gray-50"] : ColorPalette["gray-500"];
@@ -143,17 +175,34 @@ export const EpixNetworkPanel: FunctionComponent<{
             </React.Fragment>
           ) : null}
           <Gutter size="0.75rem" />
-          <Columns sum={1} alignY="center">
-            <Body2>
+          <RoutingSwitch
+            type="button"
+            role="switch"
+            aria-checked={torClearnet}
+            aria-describedby={torClearnet ? warningId : undefined}
+            onClick={() => setTorClearnet(!torClearnet)}
+          >
+            <DSTypography size="textXs">
               {intl.formatMessage({ id: "page.setting.epix.route-clearnet" })}
-            </Body2>
-            <Column weight={1} />
-            <Toggle
-              isOpen={torClearnet}
-              setIsOpen={(v) => setTorClearnet(v)}
-              size="small"
-            />
-          </Columns>
+            </DSTypography>
+            <Toggle isOpen={torClearnet} size="small" />
+          </RoutingSwitch>
+          <div role="status" id={warningId}>
+            {torClearnet ? (
+              <RoutingWarning>
+                <WarningTriangleIcon
+                  aria-hidden="true"
+                  size={20}
+                  color={DSColor.typography.warning.medium}
+                />
+                <DSTypography size="textXs" color={DSColor.typography.primary}>
+                  {intl.formatMessage({
+                    id: "page.setting.epix.tor.wallet-warning",
+                  })}
+                </DSTypography>
+              </RoutingWarning>
+            ) : null}
+          </div>
         </Box>
 
         {/* I2P */}
