@@ -15,19 +15,17 @@
 // the node's Tor SOCKS) is written by the launcher's Firefox profile at
 // startup. On top of it, a `proxy.onRequest` listener uses the node's current
 // SOCKS endpoint for onions and Tor-routed clearnet. Flipping "route clearnet
-// through Tor" applies immediately. Xite, I2P, loopback, and EPIX
-// infrastructure destinations retain the launcher's dedicated routes.
-//
-// Native messaging only exists in the desktop Firefox shell; on GeckoView /
-// WKWebView the calls throw and are swallowed, so this is a no-op there.
+// through Tor" applies immediately. The wallet's public chain endpoints use
+// the same policy as other websites. Only xites, I2P and loopback have their
+// own local routes.
 
 import { isMobileShell } from "../utils/mobile-shell";
 
 const NATIVE_HOST = "zone.epix.nmh";
 
-// Tor routing state, mirrored the same way for the synchronous proxy
-// listener. null = not learned yet; the listener then defers to the PAC's
-// launch-time choice.
+// Before the first native reply, keep the browser's own policy. Epix Browser
+// installs its proxy before loading the wallet. In ordinary Firefox the
+// native host may never be installed.
 let torClearnet: boolean | null = null;
 let torEnabled: boolean | null = null;
 let torStatus: string | null = null;
@@ -69,9 +67,12 @@ function invalidateNativeEndpoint(): void {
 function mirrorRoutingState(status: EpixStatus | undefined): void {
   invalidateNativeEndpoint();
   if (!status) return;
-  if (typeof status.tor_clearnet === "boolean") {
-    torClearnet = status.tor_clearnet;
-  }
+  // Once the host answers, an incomplete status must not leave public
+  // requests on an unknown route. Preserve the last explicit choice.
+  torClearnet =
+    typeof status.tor_clearnet === "boolean"
+      ? status.tor_clearnet
+      : torClearnet ?? true;
   if (typeof status.tor_enabled === "boolean") torEnabled = status.tor_enabled;
   if (typeof status.tor_status === "string") torStatus = status.tor_status;
   torSocksPort = validSocksPort(status.tor_socks_port)
@@ -133,9 +134,6 @@ const isLocal = (h: string) => {
     host === "[::1]"
   );
 };
-// The EPIX chain's own infrastructure (rpc/api/evmrpc.epix.zone). It is the
-// wallet's essential backend and follows the PAC's dedicated DIRECT rule.
-const isEpixZone = (h: string) => h.endsWith(".epix.zone");
 
 /**
  * Select the per-request route without disturbing destinations owned by the
@@ -156,32 +154,22 @@ export function routeEpixRequest(
   if (isLocal(host)) {
     return null;
   }
-  if (isEpix(host) || isXiteAddress(host) || isI2p(host) || isEpixZone(host)) {
+  if (isEpix(host) || isXiteAddress(host) || isI2p(host)) {
     return undefined;
   }
-  if (isOnion(host)) {
-    // An unmanaged browser without native status keeps its own onion route.
-    // Once the node is known, onions always need its owned SOCKS endpoint,
-    // independently of the clearnet preference or Tor readiness.
-    const nativeKnown =
-      clearnetOverTor != null ||
-      torIsEnabled != null ||
-      currentTorStatus != null;
-    return nativeKnown ? torProxy(socksPort) : undefined;
-  }
-  if (clearnetOverTor === false) {
-    return null;
-  }
-  if (clearnetOverTor == null) {
+  if (
+    clearnetOverTor == null &&
+    torIsEnabled == null &&
+    currentTorStatus == null &&
+    socksPort == null
+  ) {
     return undefined;
   }
 
-  // `tor_enabled` becomes true only after routing is live. Bootstrapping,
-  // Recovering, and Failed are still Tor-on states and must never select a
-  // direct route while the user has asked to route clearnet through Tor.
-  // Only an explicit Disabled status authorizes direct traffic. An unknown
-  // or incomplete status must not undo the user's request to use Tor.
-  return currentTorStatus === "Disabled" ? null : torProxy(socksPort);
+  // A disabled node cannot grant permission to browse directly. Only the
+  // browser switch can do that, and onions always need the native endpoint.
+  if (clearnetOverTor === false && !isOnion(host)) return null;
+  return torProxy(socksPort);
 }
 
 // A typed-ish view of the native host's `status` reply.
@@ -371,7 +359,7 @@ function initStatusIcon(browser: any): void {
 }
 
 async function nativeSend(msg: object): Promise<any> {
-  // browser.runtime.sendNativeMessage is only present in the desktop shell.
+  // The desktop host and the mobile shells implement the same bridge.
   const runtime: any = (globalThis as any).browser?.runtime;
   if (!runtime?.sendNativeMessage) {
     throw new Error("native messaging unavailable");
@@ -444,7 +432,7 @@ export function initEpixNative(): void {
   }
 
   // 1. Live Tor routing (Firefox shells only; Chrome has no proxy.onRequest).
-  // Dedicated xite/I2P/infrastructure routes stay with the launcher. Until
+  // Dedicated xite/I2P routes stay with the launcher. Until
   // native status is known, the browser keeps its launch-time routing.
   if (browser.proxy?.onRequest) {
     const route = (url: string) =>
@@ -492,8 +480,7 @@ export function initEpixNative(): void {
 
     // Prime the routing mirror; the panel's status polling keeps it fresh.
     readStatus().catch(() => {
-      // No native host (mobile shells, plain Firefox): mirrors stay null
-      // and the listener keeps falling through.
+      // Without a native host, ordinary Firefox keeps its own policy.
     });
   }
 
@@ -520,7 +507,13 @@ export function initEpixNative(): void {
           (e) => ({ ok: false, error: String(e) })
         );
       case "epix-set-tor-clearnet":
-        return nativeSend({ cmd: "setTorClearnet", on: !!msg.on }).then(
+        if (typeof msg.on !== "boolean") {
+          return Promise.resolve({
+            ok: false,
+            error: "Invalid routing choice",
+          });
+        }
+        return nativeSend({ cmd: "setTorClearnet", on: msg.on }).then(
           (result: any) => {
             if (result?.ok !== true) {
               return {
@@ -531,10 +524,10 @@ export function initEpixNative(): void {
             // The routing listener picks the change up immediately. A live
             // switch must not wait for the startup event.
             installRouting?.();
-            torClearnet = !!msg.on;
+            torClearnet = msg.on;
             routingRevision++;
             pendingStatus = null;
-            return { ok: true, on: !!msg.on };
+            return { ok: true, on: msg.on };
           },
           (e) => ({ ok: false, error: String(e) })
         );
