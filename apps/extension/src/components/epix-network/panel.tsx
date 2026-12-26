@@ -1,6 +1,7 @@
 import React, { FunctionComponent } from "react";
 import { useIntl } from "react-intl";
-import { useTheme } from "styled-components";
+import styled, { useTheme } from "styled-components";
+import { DSTypography } from "@keplr-wallet/design-system";
 import { Box } from "../box";
 import { Stack } from "../stack";
 import { Column, Columns } from "../column";
@@ -18,6 +19,21 @@ const StatusDot: FunctionComponent<{ color: string }> = ({ color }) => (
     backgroundColor={color}
   />
 );
+
+const RoutingSwitch = styled.button`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+`;
 
 // The node dashboard's configuration page, where the deeper Tor / I2P (and all
 // other node) settings live. Opened in a new browser tab from the panel.
@@ -143,17 +159,17 @@ export const EpixNetworkPanel: FunctionComponent<{
             </React.Fragment>
           ) : null}
           <Gutter size="0.75rem" />
-          <Columns sum={1} alignY="center">
-            <Body2>
+          <RoutingSwitch
+            type="button"
+            role="switch"
+            aria-checked={torClearnet}
+            onClick={() => setTorClearnet(!torClearnet)}
+          >
+            <DSTypography size="textXs">
               {intl.formatMessage({ id: "page.setting.epix.route-clearnet" })}
-            </Body2>
-            <Column weight={1} />
-            <Toggle
-              isOpen={torClearnet}
-              setIsOpen={(v) => setTorClearnet(v)}
-              size="small"
-            />
-          </Columns>
+            </DSTypography>
+            <Toggle isOpen={torClearnet} size="small" />
+          </RoutingSwitch>
         </Box>
 
         {/* I2P */}

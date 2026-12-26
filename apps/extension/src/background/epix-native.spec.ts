@@ -5,7 +5,6 @@ describe("routeEpixRequest", () => {
     "https://talk.epix/path",
     "https://epix1epxrwflutk4j2saxuy84wvv52tdepuep8yqcqk/path",
     "http://example.i2p/path",
-    "https://api.epix.zone/path",
   ])("preserves the launcher's dedicated route for %s", (url) => {
     expect(routeEpixRequest(url, true, true, "Always")).toBeUndefined();
   });
@@ -69,27 +68,25 @@ describe("routeEpixRequest", () => {
     }
   );
 
-  it.each(["Always", "OK", "Bootstrapping", "Recovering", "Failed"])(
-    "keeps general clearnet on SOCKS while Tor status is %s",
-    (status) => {
-      expect(
-        routeEpixRequest("https://example.com", true, false, status, 44217)
-      ).toEqual([
-        {
-          type: "socks",
-          host: "127.0.0.1",
-          port: 44217,
-          proxyDNS: true,
-        },
-        null,
-      ]);
-    }
-  );
-
-  it("uses direct mode when Tor is explicitly disabled", () => {
+  it.each([
+    "Always",
+    "OK",
+    "Bootstrapping",
+    "Recovering",
+    "Failed",
+    "Disabled",
+  ])("keeps general clearnet on SOCKS while Tor status is %s", (status) => {
     expect(
-      routeEpixRequest("https://example.com", true, false, "Disabled")
-    ).toBeNull();
+      routeEpixRequest("https://example.com", true, false, status, 44217)
+    ).toEqual([
+      {
+        type: "socks",
+        host: "127.0.0.1",
+        port: 44217,
+        proxyDNS: true,
+      },
+      null,
+    ]);
   });
 
   it("defers to the launch PAC until routing state is known", () => {
@@ -101,10 +98,15 @@ describe("routeEpixRequest", () => {
     ).toBeUndefined();
   });
 
-  it("treats the epix.zone apex as general clearnet", () => {
-    expect(
-      routeEpixRequest("https://epix.zone", true, true, "Always", 44217)
-    ).toEqual([
+  it.each([
+    "https://epix.zone",
+    "https://api.epix.zone/path",
+    "https://rpc.epix.zone",
+    "https://evmrpc.epix.zone/",
+    "wss://rpc.epix.zone/websocket",
+    "https://nested.host.epix.zone",
+  ])("applies the browser switch to %s", (url) => {
+    expect(routeEpixRequest(url, true, true, "Always", 44217)).toEqual([
       {
         type: "socks",
         host: "127.0.0.1",
@@ -113,6 +115,7 @@ describe("routeEpixRequest", () => {
       },
       null,
     ]);
+    expect(routeEpixRequest(url, false, true, "Always", 44217)).toBeNull();
   });
 });
 
@@ -299,9 +302,9 @@ describe("native status polling", () => {
       { ...proxy, port: 43111 },
       { ...proxy, proxyDNS: false },
     ]) {
-      expect(beforeRequest({ url: "https://example.com", proxyInfo })).toEqual({
-        cancel: true,
-      });
+      for (const url of ["https://example.com", "https://evmrpc.epix.zone"]) {
+        expect(beforeRequest({ url, proxyInfo })).toEqual({ cancel: true });
+      }
     }
   });
 
@@ -328,7 +331,7 @@ describe("native status polling", () => {
   });
 
   it.each(["incomplete", "failed"])(
-    "does not retain old Disabled routing after %s native status",
+    "stays off direct routes when Tor is disabled and native status is %s",
     async (response) => {
       sendNativeMessage.mockResolvedValue({
         tor_clearnet: true,
@@ -339,7 +342,9 @@ describe("native status polling", () => {
       const { initEpixNative } = await import("./epix-native");
       initEpixNative();
       await onMessage({ type: "epix-status" });
-      expect(route({ url: "https://example.com" })).toBeNull();
+      const url = "https://api.epix.zone/";
+      expect(route({ url })[0].port).toBe(44217);
+      expect(beforeRequest({ url })).toEqual({ cancel: true });
       if (response === "failed") {
         sendNativeMessage.mockRejectedValue(
           new Error("native host unavailable")
@@ -348,9 +353,7 @@ describe("native status polling", () => {
         sendNativeMessage.mockResolvedValue({ serving: false });
       }
       await onMessage({ type: "epix-status" });
-      expect(beforeRequest({ url: "https://example.com" })).toEqual({
-        cancel: true,
-      });
+      expect(beforeRequest({ url })).toEqual({ cancel: true });
     }
   );
 
@@ -366,14 +369,53 @@ describe("native status polling", () => {
       "http://127.0.0.1:42229/Config",
       "https://talk.epix/",
       "http://example.i2p/",
-      "https://api.epix.zone/",
     ]) {
       expect(beforeRequest({ url })).toBeUndefined();
     }
+    const url = "https://api.epix.zone/";
+    expect(beforeRequest({ url })).toEqual({ cancel: true });
     sendNativeMessage.mockResolvedValue({ ok: true });
     await onMessage({ type: "epix-set-tor-clearnet", on: false });
-    expect(beforeRequest({ url: "https://example.com" })).toBeUndefined();
-    expect(route({ url: "https://example.com" })).toBeNull();
+    for (const target of [url, "https://example.com"]) {
+      expect(beforeRequest({ url: target })).toBeUndefined();
+      expect(route({ url: target })).toBeNull();
+    }
+    await onMessage({ type: "epix-set-tor-clearnet", on: true });
+    expect(beforeRequest({ url })).toEqual({ cancel: true });
+  });
+
+  it("requires an explicit browser opt-out accepted by the host", async () => {
+    sendNativeMessage.mockResolvedValue({ serving: false });
+    const { initEpixNative } = await import("./epix-native");
+    initEpixNative();
+    await onMessage({ type: "epix-status" });
+    const url = "https://rpc.epix.zone/";
+    expect(beforeRequest({ url })).toEqual({ cancel: true });
+    sendNativeMessage.mockClear().mockResolvedValue({ ok: false });
+    expect((await onMessage({ type: "epix-set-tor-clearnet" })).ok).toBe(false);
+    expect(sendNativeMessage).not.toHaveBeenCalled();
+    expect(
+      (await onMessage({ type: "epix-set-tor-clearnet", on: false })).ok
+    ).toBe(false);
+    expect(beforeRequest({ url })).toEqual({ cancel: true });
+  });
+
+  it("leaves an unmanaged browser's proxy in control until a native reply", async () => {
+    sendNativeMessage.mockRejectedValue(new Error("native host unavailable"));
+    const { initEpixNative } = await import("./epix-native");
+    initEpixNative();
+    const url = "https://api.epix.zone/";
+    expect(route({ url })).toBeUndefined();
+    expect((await onMessage({ type: "epix-status" })).ok).toBe(false);
+    expect(route({ url })).toBeUndefined();
+    expect(beforeRequest({ url })).toBeUndefined();
+
+    sendNativeMessage.mockResolvedValue({ tor_status: "Bootstrapping" });
+    await onMessage({ type: "epix-status" });
+    expect(beforeRequest({ url })).toEqual({ cancel: true });
+    sendNativeMessage.mockRejectedValue(new Error("native host unavailable"));
+    await onMessage({ type: "epix-status" });
+    expect(beforeRequest({ url })).toEqual({ cancel: true });
   });
 
   it("cancels an explicit Tor request with incomplete initial status", async () => {

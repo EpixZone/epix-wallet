@@ -5,12 +5,8 @@ export type EmbedChainInfo = (ChainInfo | ModularChainInfo) & {
   readonly hideInNativeChainUI?: boolean;
 };
 
-// EPIX's logo ships inside the extension: in the Epix browser all clearnet
-// rides Tor (when the shield is on) and raw.githubusercontent.com refuses
-// most Tor exits, so a remote logo URL would never load there. Bundling makes
-// the home chain's mark instant and offline-safe on every shell. Other
-// chains keep their registry URLs and degrade to letter avatars when
-// unreachable.
+// Bundle the EPIX logo so it loads offline and while Tor is starting.
+// The wallet uses a placeholder if a remote registry image fails to load.
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const EPIX_LOGO: string = require("./public/assets/logo-256.png");
 
@@ -3531,7 +3527,7 @@ export const EmbedChainInfos: EmbedChainInfo[] = [
         coinDecimals: 6,
         coinGeckoId: "zignaly",
         coinImageUrl:
-          "https://raw.githubusercontent.com/chainapsis/keplr-chain-registry/main/images/zigchain/uzig.png",
+          "https://raw.githubusercontent.com/chainapsis/keplr-chain-registry/main/images/zigchain/azig.png",
       },
       {
         coinDenom: "stzig",
@@ -3549,7 +3545,7 @@ export const EmbedChainInfos: EmbedChainInfo[] = [
         coinDecimals: 6,
         coinGeckoId: "zignaly",
         coinImageUrl:
-          "https://raw.githubusercontent.com/chainapsis/keplr-chain-registry/main/images/zigchain/uzig.png",
+          "https://raw.githubusercontent.com/chainapsis/keplr-chain-registry/main/images/zigchain/azig.png",
         gasPriceStep: {
           low: 0.0025,
           average: 0.025,
@@ -3563,7 +3559,7 @@ export const EmbedChainInfos: EmbedChainInfo[] = [
       coinDecimals: 6,
       coinGeckoId: "zignaly",
       coinImageUrl:
-        "https://raw.githubusercontent.com/chainapsis/keplr-chain-registry/main/images/zigchain/uzig.png",
+        "https://raw.githubusercontent.com/chainapsis/keplr-chain-registry/main/images/zigchain/azig.png",
     },
     features: ["cosmwasm"],
   },

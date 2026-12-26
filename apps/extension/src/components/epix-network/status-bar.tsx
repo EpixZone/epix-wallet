@@ -96,8 +96,6 @@ export const EpixNetworkStatusBar: FunctionComponent<{
 
   return (
     <Styles.Bar
-      role="button"
-      tabIndex={0}
       onClick={(e) => {
         if (popoverRef.current?.contains(e.target as Node)) {
           return;
@@ -105,10 +103,6 @@ export const EpixNetworkStatusBar: FunctionComponent<{
         toggle();
       }}
       onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          toggle();
-        }
         if (e.key === "Escape" && isOpen) {
           e.preventDefault();
           setOpen(false);
@@ -116,45 +110,47 @@ export const EpixNetworkStatusBar: FunctionComponent<{
       }}
     >
       <Styles.Inner centered={centered}>
-        <Styles.Segment>
-          <Box
-            width="1.125rem"
-            height="1.125rem"
-            alignX="center"
-            alignY="center"
-          >
-            <TorIcon color={torColor(status, torClearnet)} />
-          </Box>
-          <Subtitle4 color={labelColor}>
-            {intl.formatMessage({ id: "page.setting.epix.tor" })}
-          </Subtitle4>
-          <Caption2 color={stateColor}>
-            {intl.formatMessage({ id: torTextId(status, torClearnet) })}
-          </Caption2>
-        </Styles.Segment>
+        <Styles.Trigger type="button" aria-expanded={isOpen}>
+          <Styles.Segment>
+            <Box
+              width="1.125rem"
+              height="1.125rem"
+              alignX="center"
+              alignY="center"
+            >
+              <TorIcon color={torColor(status, torClearnet)} />
+            </Box>
+            <Subtitle4 color={labelColor}>
+              {intl.formatMessage({ id: "page.setting.epix.tor" })}
+            </Subtitle4>
+            <Caption2 color={stateColor}>
+              {intl.formatMessage({ id: torTextId(status, torClearnet) })}
+            </Caption2>
+          </Styles.Segment>
 
-        <Styles.Segment>
-          <Box
-            width="1.125rem"
-            height="1.125rem"
-            alignX="center"
-            alignY="center"
-          >
-            <I2pIcon color={i2pColor(status)} />
-          </Box>
-          <Subtitle4 color={labelColor}>
-            {intl.formatMessage({ id: "page.setting.epix.i2p" })}
-          </Subtitle4>
-          <Caption2 color={stateColor}>
-            {intl.formatMessage({ id: i2pTextId(status) })}
-          </Caption2>
-        </Styles.Segment>
+          <Styles.Segment>
+            <Box
+              width="1.125rem"
+              height="1.125rem"
+              alignX="center"
+              alignY="center"
+            >
+              <I2pIcon color={i2pColor(status)} />
+            </Box>
+            <Subtitle4 color={labelColor}>
+              {intl.formatMessage({ id: "page.setting.epix.i2p" })}
+            </Subtitle4>
+            <Caption2 color={stateColor}>
+              {intl.formatMessage({ id: i2pTextId(status) })}
+            </Caption2>
+          </Styles.Segment>
 
-        <Styles.Spacer />
+          <Styles.Spacer />
 
-        <Styles.Chev rotated={mode === "inline" && isOpen}>
-          <ChevronDownIcon color={ColorPalette["gray-300"]} />
-        </Styles.Chev>
+          <Styles.Chev rotated={mode === "inline" && isOpen}>
+            <ChevronDownIcon color={ColorPalette["gray-300"]} />
+          </Styles.Chev>
+        </Styles.Trigger>
 
         {mode === "inline" && isOpen ? (
           <React.Fragment>
@@ -233,26 +229,32 @@ const Styles = {
           ? ColorPalette["gray-10"]
           : ColorPalette["gray-650"]};
     }
-
-    &:focus-visible {
-      outline: 1px solid ${ColorPalette["purple-400"]};
-      outline-offset: -1px;
-    }
   `,
 
   // The popover anchors here so it opens next to the content, not at the far
   // edge of a wide window when the bar is centered.
   Inner: styled.div<{ centered?: boolean }>`
     position: relative;
-
     display: flex;
-    flex-direction: row;
-    align-items: center;
-    column-gap: 1.25rem;
-
     width: 100%;
     max-width: ${(props) => (props.centered ? "26rem" : "none")};
+  `,
+
+  Trigger: styled.button`
+    display: flex;
+    align-items: center;
+    column-gap: 1.25rem;
+    width: 100%;
     padding: 0 1rem;
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 1px solid ${ColorPalette["purple-400"]};
+      outline-offset: -1px;
+    }
   `,
 
   Segment: styled.div`

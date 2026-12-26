@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useHistory } from "@docusaurus/router";
 
-export default function Home(): JSX.Element {
+export default function Home() {
   const history = useHistory();
 
   useEffect(() => {
